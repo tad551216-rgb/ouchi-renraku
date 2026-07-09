@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>おうち連絡帖 | つくる手帖</title>
+<meta name="description" content="放課後デイからの連絡を受け取り、内容を確認して署名する保護者向けアプリ。データは端末の中だけ。">
+<meta name="theme-color" content="#2c5077">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="おうち連絡帖">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+:root{
+  --paper:#f7f4ea; --ink:#2b2a26; --indigo:#2c5077; --indigo-deep:#1e3a58;
+  --vermil:#c9472e; --line:#d8d2c2; --grid:rgba(44,80,119,.07);
+  --ok:#3a7d44; --warn:#b0741a; --card:#fffdf6;
+  --serif:"Hiragino Mincho ProN","Yu Mincho","游明朝",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0; padding:0;}
+body{
+  font-family:var(--sans); color:var(--ink); background:var(--paper);
+  background-image:
+    repeating-linear-gradient(0deg, var(--grid) 0 1px, transparent 1px 24px),
+    repeating-linear-gradient(90deg, var(--grid) 0 1px, transparent 1px 24px);
+  font-size:15px; line-height:1.7;
+  padding-bottom:calc(64px + env(safe-area-inset-bottom));
+}
+header.app{
+  position:sticky; top:0; z-index:20; background:var(--indigo); color:#fdfbf4;
+  padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
+  box-shadow:0 2px 6px rgba(30,58,88,.25);
+}
+header.app h1{margin:0; font-family:var(--serif); font-size:19px; font-weight:600; letter-spacing:.08em;}
+header.app h1 small{font-family:var(--sans); font-size:11px; letter-spacing:.1em; opacity:.75; margin-left:8px;}
+main{padding:14px 12px 24px; max-width:560px; margin:0 auto;}
+.tabbar{
+  position:fixed; left:0; right:0; bottom:0; z-index:30;
+  display:flex; background:#fffdf6; border-top:2px solid var(--indigo);
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.tabbar button{
+  flex:1; background:none; border:none; padding:9px 2px 7px; cursor:pointer;
+  font-size:11px; color:#7a7466; display:flex; flex-direction:column; align-items:center; gap:2px;
+}
+.tabbar button .ico{font-size:20px; line-height:1;}
+.tabbar button.on{color:var(--vermil); font-weight:700;}
+section.tab{display:none;}
+section.tab.on{display:block;}
+h2.sec{
+  font-family:var(--serif); font-size:16px; color:var(--indigo-deep);
+  border-left:4px solid var(--vermil); padding-left:8px; margin:16px 0 10px; letter-spacing:.06em;
+}
+.card{
+  background:var(--card); border:1px solid var(--line); border-radius:12px;
+  padding:14px; margin-bottom:12px; box-shadow:0 1px 3px rgba(43,42,38,.06);
+}
+.fld{margin:10px 0;}
+.fld > label{display:block; font-size:12px; color:#5c574c; margin-bottom:3px; font-weight:600;}
+input[type=text], input[type=password], textarea{
+  border:1.5px solid var(--line); border-radius:8px; padding:9px 10px;
+  font-size:16px; background:#fff; font-family:var(--sans); width:100%;
+}
+textarea{min-height:110px; resize:vertical;}
+.btn{
+  display:inline-block; border:none; border-radius:10px; padding:12px 16px;
+  font-size:15px; font-weight:700; cursor:pointer; font-family:var(--sans);
+}
+.btn.p{background:var(--vermil); color:#fff;}
+.btn.s{background:var(--indigo); color:#fff;}
+.btn.o{background:#fff; color:var(--indigo); border:1.5px solid var(--indigo);}
+.btn.wide{width:100%; margin-top:8px;}
+.btn.sm{padding:7px 12px; font-size:13px;}
+.note{font-size:12px; color:#7a7466; margin:8px 0; line-height:1.8;}
+.note b{color:var(--vermil);}
+.ok{color:var(--ok); font-weight:700;}
+.calc{
+  font-size:13px; background:#eef2f6; border:1px dashed #b9c7d4; border-radius:8px;
+  padding:8px 10px; color:var(--indigo-deep); margin:8px 0;
+}
+.recCard{border-left:4px solid var(--indigo);}
+.recCard h3{margin:0 0 6px; font-family:var(--serif); font-size:16px; color:var(--indigo-deep);}
+.recRow{display:flex; gap:8px; font-size:14px; padding:5px 0; border-bottom:1px dashed var(--line);}
+.recRow .k{width:88px; flex:none; font-size:12px; color:#5c574c; font-weight:600; padding-top:2px;}
+.recRow .v{flex:1; white-space:pre-wrap;}
+.signedBadge{
+  display:inline-block; background:#e9f2ea; color:var(--ok); border:1px solid #bcd6c1;
+  font-size:12px; font-weight:700; border-radius:99px; padding:2px 10px;
+}
+.histRow{
+  display:flex; align-items:center; gap:10px; padding:11px 4px;
+  border-bottom:1px dashed var(--line); cursor:pointer;
+}
+.histRow .nm{flex:1; font-size:14px;}
+.histRow .nm small{display:block; font-size:11px; color:#8a8474;}
+.step{display:flex; gap:10px; margin:10px 0;}
+.step .no{
+  flex:none; width:26px; height:26px; border-radius:50%; background:var(--indigo);
+  color:#fff; font-weight:700; font-size:14px; display:flex; align-items:center; justify-content:center;
+}
+.step .tx{font-size:14px;}
+#toast{
+  position:fixed; left:50%; bottom:calc(76px + env(safe-area-inset-bottom));
+  transform:translateX(-50%) translateY(16px); z-index:99;
+  background:var(--indigo-deep); color:#fdfbf4; font-size:13px;
+  padding:9px 18px; border-radius:99px; opacity:0; pointer-events:none;
+  transition:all .25s; white-space:nowrap; box-shadow:0 4px 14px rgba(30,58,88,.4);
+}
+#toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+<header class="app">
+  <h1>おうち連絡帖<small>きょうの記録をうけとる</small></h1>
+</header>
+
+<main>
+<!-- ========== うけとる ========== -->
+<section class="tab on" id="tab-recv">
+  <div id="setupWarn"></div>
+  <h2 class="sec">連絡をうけとる</h2>
+  <div class="card">
+    <p style="font-size:14px; margin:0 0 8px;">施設からLINEで届いたテキストを、そのまま貼り付けてください。</p>
+    <textarea id="recvText" placeholder="おうち連絡帖 きょうのれんらく {&quot;app&quot;:…"></textarea>
+    <button class="btn p wide" id="btnDecrypt">🔓 ひらく</button>
+  </div>
+  <div id="recvResult"></div>
+</section>
+
+<!-- ========== よやく ========== -->
+<section class="tab" id="tab-yoyaku">
+  <h2 class="sec">利用の予約・変更をおねがいする</h2>
+  <div class="card">
+    <div class="fld"><label>お子さん</label><select id="yNick" style="width:100%;border:1.5px solid var(--line);border-radius:8px;padding:9px 10px;font-size:16px;background:#fff;"></select></div>
+    <div class="fld"><label>おねがいの種類</label>
+      <select id="yType" style="width:100%;border:1.5px solid var(--line);border-radius:8px;padding:9px 10px;font-size:16px;background:#fff;">
+        <option value="利用希望">利用したい日の予約</option>
+        <option value="変更">予定の変更</option>
+        <option value="おやすみ">おやすみの連絡</option>
+      </select></div>
+    <div class="fld"><label>日にち（追加ボタンで複数選べます）</label>
+      <div style="display:flex;gap:8px;">
+        <input type="date" id="yDate" style="flex:1;border:1.5px solid var(--line);border-radius:8px;padding:8px;font-size:16px;background:#fff;">
+        <button class="btn o sm" id="yAdd" style="flex:none;">追加</button>
+      </div>
+      <div id="yDates" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div></div>
+    <div class="fld"><label>メモ（時間の希望など・省略可）</label><textarea id="yNote" style="min-height:60px;"></textarea></div>
+    <button class="btn p wide" id="btnYoyaku">📮 おねがいを送る</button>
+    <p class="note" style="margin-bottom:0;">コピーされたテキストをLINEで施設に送ってください。中身は暗号化され、あなたの署名つきで届きます。施設からの了承は「うけとる」に貼り付けると確認できます。</p>
+  </div>
+</section>
+
+<!-- ========== きろく ========== -->
+<section class="tab" id="tab-hist">
+  <h2 class="sec">うけとった記録</h2>
+  <div id="histList"></div>
+</section>
+
+<!-- ========== はじめに（設定） ========== -->
+<section class="tab" id="tab-setup">
+  <h2 class="sec">はじめに（最初の1回だけ）</h2>
+  <div class="card">
+    <div class="step"><div class="no">1</div><div class="tx">お子さんの<b>ニックネーム</b>と、施設から伝えられた<b>合言葉</b>を入れます。</div></div>
+    <div class="fld"><label>お子さんのニックネーム（きょうだいは「・」で区切る）</label>
+      <input type="text" id="setNicks" placeholder="例：たろちゃん・はなちゃん"></div>
+    <div class="fld"><label>合言葉（施設から紙や口頭で伝えられたもの）</label>
+      <input type="text" id="setPass" autocomplete="off"></div>
+    <div class="fld"><label>お知らせ用の合言葉（施設全体のお知らせを読むため・省略可）</label>
+      <input type="text" id="setNewsPass" autocomplete="off"></div>
+    <div class="step"><div class="no">2</div><div class="tx">「かぎを作る」を押すと、この端末の中に署名用のかぎができます。<b>かぎが端末の外に出ることはありません。</b></div></div>
+    <button class="btn s wide" id="btnMakeKey">🔑 かぎを作って登録テキストをコピー</button>
+    <div class="step" style="margin-top:12px;"><div class="no">3</div><div class="tx">コピーされた登録テキストを、<b>LINEで施設に送って</b>ください。これで準備完了です。</div></div>
+    <div id="setupStatus" style="margin-top:8px;"></div>
+  </div>
+  <p class="note">機種変更をするとかぎは新しい端末に引き継がれません。新しい端末でもう一度「かぎを作る」を行い、登録テキストを施設に送り直してください。<br>このアプリのデータ（記録・かぎ）は、すべてこの端末の中だけに保存されます。</p>
+</section>
+</main>
+
+<nav class="tabbar">
+  <button data-tab="recv" class="on"><span class="ico">📬</span>うけとる</button>
+  <button data-tab="yoyaku"><span class="ico">📅</span>よやく</button>
+  <button data-tab="hist"><span class="ico">📖</span>きろく</button>
+  <button data-tab="setup"><span class="ico">🔑</span>はじめに</button>
+</nav>
+
+<div id="toast"></div>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const $$=s=>Array.from(document.querySelectorAll(s));
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('show'),2200); }
+const te=new TextEncoder(), td=new TextDecoder();
+const b64=buf=>btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+
+/* ============ 設定（localStorage） ============ */
+const CONF_KEY='ouchi-conf-v1';
+let conf={nicks:[], pass:'', newsPass:'', pub:''};
+try{ const raw=localStorage.getItem(CONF_KEY); if(raw) conf=Object.assign(conf,JSON.parse(raw)); }catch(e){}
+function saveConf(){ localStorage.setItem(CONF_KEY, JSON.stringify(conf)); }
+/* 履歴 */
+const HIST_KEY='ouchi-hist-v1';
+let hist=[];
+try{ const raw=localStorage.getItem(HIST_KEY); if(raw) hist=JSON.parse(raw); }catch(e){}
+function saveHist(){ try{ localStorage.setItem(HIST_KEY, JSON.stringify(hist.slice(0,200))); }catch(e){} }
+
+/* ============ 鍵（IndexedDB・秘密鍵は取り出し不可） ============ */
+let db=null;
+function openDB(){
+  return new Promise((res,rej)=>{
+    const rq=indexedDB.open('ouchi-keys',1);
+    rq.onupgradeneeded=e=>{ e.target.result.createObjectStore('keys'); };
+    rq.onsuccess=e=>{ db=e.target.result; res(); };
+    rq.onerror=()=>rej(rq.error);
+  });
+}
+function keyPut(k,v){ return new Promise((res,rej)=>{ const r=db.transaction('keys','readwrite').objectStore('keys').put(v,k); r.onsuccess=()=>res(); r.onerror=()=>rej(r.error); }); }
+function keyGet(k){ return new Promise((res,rej)=>{ const r=db.transaction('keys','readonly').objectStore('keys').get(k); r.onsuccess=()=>res(r.result||null); r.onerror=()=>rej(r.error); }); }
+
+/* ============ 暗号（支援きろく帖と同一仕様） ============ */
+async function deriveKey(pass,salt){
+  const base=await crypto.subtle.importKey('raw',te.encode(pass),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:150000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt','encrypt']);
+}
+async function decText(pass,data){
+  const all=unb64(data);
+  const key=await deriveKey(pass,all.slice(0,16));
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:all.slice(16,28)},key,all.slice(28));
+  return td.decode(pt);
+}
+async function encText(pass,plain){
+  const salt=crypto.getRandomValues(new Uint8Array(16));
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const key=await deriveKey(pass,salt);
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,te.encode(plain)));
+  const all=new Uint8Array(28+ct.length);
+  all.set(salt,0); all.set(iv,16); all.set(ct,28);
+  return b64(all);
+}
+
+/* ============ タブ ============ */
+$$('.tabbar button').forEach(b=>{
+  b.addEventListener('click',()=>{
+    $$('.tabbar button').forEach(x=>x.classList.toggle('on',x===b));
+    $$('section.tab').forEach(s=>s.classList.toggle('on', s.id==='tab-'+b.dataset.tab));
+    if(b.dataset.tab==='hist') renderHist();
+    if(b.dataset.tab==='yoyaku') renderYoyaku();
+  });
+});
+
+/* ============ はじめに ============ */
+function renderSetupStatus(){
+  const st=$('#setupStatus');
+  if(conf.pub){
+    st.innerHTML='<div class="calc"><span class="ok">✔ 準備できています</span>　ニックネーム：'+conf.nicks.map(esc).join('・')+'</div>'+
+      '<button class="btn o sm" id="btnReCopy">登録テキストをもう一度コピー</button>';
+    $('#btnReCopy').addEventListener('click',()=>copyKeyText());
+  }else{
+    st.innerHTML='';
+  }
+  const warn=$('#setupWarn');
+  warn.innerHTML=conf.pub?'':'<div class="calc" style="background:#faeae6;border-color:#e5c0b7;color:var(--vermil);">はじめてお使いのときは、下の「🔑 はじめに」タブで準備をしてください。</div>';
+}
+function copyKeyText(){
+  const text='おうち連絡帖 かぎの登録\n'+JSON.stringify({app:'ouchi-key',v:1,nicks:conf.nicks,pub:conf.pub});
+  if(navigator.share){ navigator.share({text}).catch(()=>copyPlain(text)); return; }
+  copyPlain(text);
+}
+function copyPlain(text){
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(()=>toast('コピーしました。LINEで施設に送ってください')).catch(()=>fallbackCopy(text));
+  }else fallbackCopy(text);
+}
+function fallbackCopy(text){
+  const ta=document.createElement('textarea');
+  ta.value=text; ta.style.position='fixed'; ta.style.opacity='0';
+  document.body.appendChild(ta); ta.select();
+  let ok=false; try{ ok=document.execCommand('copy'); }catch(e){}
+  document.body.removeChild(ta);
+  toast(ok?'コピーしました。LINEで施設に送ってください':'コピーできませんでした');
+}
+$('#btnMakeKey').addEventListener('click',async ()=>{
+  const nicks=$('#setNicks').value.split(/[・、,\s]+/).map(s=>s.trim()).filter(Boolean);
+  const pass=$('#setPass').value.trim();
+  conf.newsPass=$('#setNewsPass').value.trim();
+  if(!nicks.length){ toast('ニックネームを入れてください'); return; }
+  if(!pass){ toast('合言葉を入れてください'); return; }
+  try{
+    const kp=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);
+    await keyPut('priv',kp.privateKey);
+    conf.pub=b64(await crypto.subtle.exportKey('spki',kp.publicKey));
+    conf.nicks=nicks; conf.pass=pass;
+    saveConf();
+    renderSetupStatus();
+    copyKeyText();
+  }catch(e){ toast('かぎを作れませんでした'); }
+});
+
+/* ============ うけとる ============ */
+let current=null; // {payload(平文文字列), obj, nick, date}
+$('#btnDecrypt').addEventListener('click',async ()=>{
+  const raw=$('#recvText').value;
+  const i=raw.indexOf('{');
+  if(i<0){ toast('テキストが見つかりません'); return; }
+  let msg;
+  try{ msg=JSON.parse(raw.slice(i)); }catch(e){ toast('読み込めませんでした'); return; }
+  /* お知らせ（施設共通の合言葉） */
+  if(msg.app==='ouchi-news'&&msg.data){
+    if(!conf.newsPass){ toast('「はじめに」でお知らせ用の合言葉を設定してください'); return; }
+    let o;
+    try{ o=JSON.parse(await decText(conf.newsPass,msg.data)); }
+    catch(e){ toast('ひらけませんでした。お知らせ用の合言葉をご確認ください'); return; }
+    hist.unshift({kind:'news',date:(o.at||'').slice(0,10),nick:'',payload:JSON.stringify(o),signedAt:''});
+    saveHist();
+    renderNews($('#recvResult'),o);
+    window.scrollTo(0,0);
+    return;
+  }
+  /* 了承通知（家庭の合言葉） */
+  if(msg.app==='ouchi-approve'&&msg.data){
+    if(!conf.pass){ toast('先に「はじめに」で準備をしてください'); return; }
+    let o;
+    try{ o=JSON.parse(await decText(conf.pass,msg.data)); }
+    catch(e){ toast('ひらけませんでした。合言葉をご確認ください'); return; }
+    hist.unshift({kind:'approve',date:(o.dates&&o.dates[0])||'',nick:o.nick||'',payload:JSON.stringify(o),signedAt:''});
+    saveHist();
+    renderApprove($('#recvResult'),o);
+    window.scrollTo(0,0);
+    return;
+  }
+  if(msg.app!=='ouchi-renraku'||!msg.data){ toast('おうち連絡帖の連絡ではないようです'); return; }
+  if(!conf.pass){ toast('先に「はじめに」で準備をしてください'); return; }
+  let plain;
+  try{ plain=await decText(conf.pass,msg.data); }
+  catch(e){ toast('ひらけませんでした。合言葉をご確認ください'); return; }
+  let obj;
+  try{ obj=JSON.parse(plain); }catch(e){ toast('内容を読み取れませんでした'); return; }
+  current={payload:plain, obj, nick:obj.nick, date:obj.date};
+  /* 履歴に保存（同じ日・同じ子は置き換え） */
+  hist=hist.filter(h=>!(h.date===obj.date&&h.nick===obj.nick));
+  hist.unshift({date:obj.date, nick:obj.nick, payload:plain, signedAt:''});
+  saveHist();
+  renderRecord($('#recvResult'), current, true);
+  window.scrollTo(0,0);
+});
+function renderRecord(box, cur, withSign){
+  const o=cur.obj;
+  const h=hist.find(x=>x.date===cur.date&&x.nick===cur.nick);
+  const signed=h&&h.signedAt;
+  const rows=[
+    ['日付', o.date],
+    ['お子さん', o.nick],
+    ['ごりよう', o.kata||''],
+    ['時間', (o.inTime||'')+(o.outTime?' 〜 '+o.outTime:'')+(o.santei?'（'+o.santei+'）':'')],
+    ['そうげい', (o.pickGo?'お迎えあり':'')+(o.pickGo&&o.pickBack?'・':'')+(o.pickBack?'お送りあり':'')],
+    ['きょうの活動', o.activity||''],
+    ['ようす', o.episode||''],
+    ['担当', o.staff||''],
+  ].filter(([k,v])=>v);
+  box.innerHTML='<div class="card recCard">'+
+    '<h3>'+esc(o.facility||'施設')+' からのれんらく '+(signed?'<span class="signedBadge">✔ 署名ずみ '+esc(signed.slice(11,16))+'</span>':'')+'</h3>'+
+    rows.map(([k,v])=>'<div class="recRow"><div class="k">'+esc(k)+'</div><div class="v">'+esc(v)+'</div></div>').join('')+
+    (withSign&&!signed?'<button class="btn p wide" id="btnSign">✒ 内容を確認して署名する</button>'+
+      '<p class="note" style="margin-bottom:0;">署名すると「この内容を確認しました」というしるしが作られます。コピーされたテキストをLINEで施設に送ってください。</p>':'')+
+    (withSign&&signed?'<button class="btn o wide" id="btnReSend">署名テキストをもう一度コピー</button>':'')+
+  '</div>';
+  const sb=box.querySelector('#btnSign');
+  if(sb) sb.addEventListener('click',()=>doSign(cur, box, withSign));
+  const rs=box.querySelector('#btnReSend');
+  if(rs) rs.addEventListener('click',()=>sendSign(cur, h.signedAt));
+}
+async function doSign(cur, box, withSign){
+  const priv=await keyGet('priv');
+  if(!priv){ toast('先に「はじめに」でかぎを作ってください'); return; }
+  try{
+    const sigAt=new Date().toISOString().slice(0,19);
+    await sendSign(cur, sigAt, priv);
+    const h=hist.find(x=>x.date===cur.date&&x.nick===cur.nick);
+    if(h){ h.signedAt=sigAt; saveHist(); }
+    renderRecord(box, cur, withSign);
+  }catch(e){ toast('署名できませんでした'); }
+}
+async function sendSign(cur, sigAt, privKey){
+  const priv=privKey||await keyGet('priv');
+  if(!priv){ toast('かぎが見つかりません'); return; }
+  const hash=b64(await crypto.subtle.digest('SHA-256',te.encode(cur.payload)));
+  const sig=b64(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},priv,te.encode(cur.payload)));
+  const text='おうち連絡帖 かくにんの署名\n'+JSON.stringify({app:'ouchi-sign',v:1,nick:cur.nick,date:cur.date,sigAt,hash,sig});
+  if(navigator.share){ try{ await navigator.share({text}); return; }catch(e){} }
+  copyPlain(text);
+}
+
+/* ============ よやく ============ */
+let yDatesList=[];
+function renderYoyaku(){
+  const sel=$('#yNick');
+  sel.innerHTML=conf.nicks.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('')||'<option value="">（はじめにタブで設定）</option>';
+  renderYDates();
+}
+function renderYDates(){
+  $('#yDates').innerHTML=yDatesList.map((d,i)=>
+    '<button class="btn o sm" data-i="'+i+'" style="border-radius:99px;">'+esc(d)+' ✕</button>').join('');
+  $$('#yDates button').forEach(b=>b.addEventListener('click',()=>{ yDatesList.splice(+b.dataset.i,1); renderYDates(); }));
+}
+$('#yAdd').addEventListener('click',()=>{
+  const d=$('#yDate').value;
+  if(!d){ toast('日にちを選んでください'); return; }
+  if(!yDatesList.includes(d)) yDatesList.push(d);
+  yDatesList.sort();
+  renderYDates();
+});
+$('#btnYoyaku').addEventListener('click',async ()=>{
+  const nick=$('#yNick').value;
+  if(!nick){ toast('先に「はじめに」で準備をしてください'); return; }
+  if(!conf.pass){ toast('合言葉が未設定です'); return; }
+  if(!yDatesList.length){ toast('日にちを追加してください'); return; }
+  const payload=JSON.stringify({app:'ouchi-yoyaku-body',v:1,nick,type:$('#yType').value,
+    dates:yDatesList.slice(),note:$('#yNote').value.trim(),at:new Date().toISOString().slice(0,19)});
+  try{
+    const data=await encText(conf.pass,payload);
+    let sig='',hash='';
+    const priv=await keyGet('priv');
+    if(priv){
+      hash=b64(await crypto.subtle.digest('SHA-256',te.encode(payload)));
+      sig=b64(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},priv,te.encode(payload)));
+    }
+    const text='おうち連絡帖 よやくのおねがい\n'+JSON.stringify({app:'ouchi-yoyaku',v:1,nick,data,hash,sig});
+    hist.unshift({kind:'yoyaku',date:yDatesList[0],nick,payload,signedAt:''});
+    saveHist();
+    yDatesList=[]; $('#yNote').value=''; renderYDates();
+    if(navigator.share){ try{ await navigator.share({text}); toast('送信画面をひらきました'); return; }catch(e){} }
+    copyPlain(text);
+  }catch(e){ toast('作成できませんでした'); }
+});
+
+/* ============ 受信表示（お知らせ・了承） ============ */
+function renderNews(box,o){
+  box.innerHTML='<div class="card recCard"><h3>📢 '+esc(o.facility||'施設')+' からのお知らせ</h3>'+
+    '<div class="recRow"><div class="k">日付</div><div class="v">'+esc((o.at||'').slice(0,10))+'</div></div>'+
+    '<div class="recRow"><div class="k">件名</div><div class="v">'+esc(o.title||'')+'</div></div>'+
+    '<div class="recRow"><div class="k">内容</div><div class="v">'+esc(o.body||'')+'</div></div></div>';
+}
+function renderApprove(box,o){
+  const col=o.status==='承認'?'var(--ok)':(o.status==='不可'?'var(--vermil)':'var(--warn)');
+  box.innerHTML='<div class="card recCard"><h3>📮 おねがいへのお返事 <span style="color:'+col+';font-size:14px;">【'+esc(o.status||'')+'】</span></h3>'+
+    '<div class="recRow"><div class="k">お子さん</div><div class="v">'+esc(o.nick||'')+'</div></div>'+
+    '<div class="recRow"><div class="k">内容</div><div class="v">'+esc(o.type||'')+'</div></div>'+
+    '<div class="recRow"><div class="k">日にち</div><div class="v">'+(o.dates||[]).map(esc).join('、')+'</div></div>'+
+    (o.comment?'<div class="recRow"><div class="k">施設から</div><div class="v">'+esc(o.comment)+'</div></div>':'')+
+    '<div class="recRow"><div class="k">施設</div><div class="v">'+esc(o.facility||'')+'</div></div></div>';
+}
+
+/* ============ きろく ============ */
+function renderHist(){
+  const box=$('#histList');
+  if(!hist.length){ box.innerHTML='<div class="card" style="text-align:center;color:#8a8474;">うけとった記録はまだありません。</div>'; return; }
+  box.innerHTML='';
+  const KIND_LB={news:'📢 お知らせ',approve:'📮 お返事',yoyaku:'📅 おねがい（送信ずみ）'};
+  hist.forEach((h,i)=>{
+    const row=document.createElement('div');
+    row.className='histRow';
+    const kind=h.kind||'record';
+    const sub=kind==='record'?(h.signedAt?'✔ 署名ずみ':'未署名'):(KIND_LB[kind]||'');
+    row.innerHTML='<div class="nm">'+esc(h.date)+'　'+esc(h.nick)+
+      '<small>'+esc(sub)+'</small></div><span style="color:#8a8474;">›</span>';
+    row.addEventListener('click',()=>{
+      const view=document.createElement('div');
+      box.innerHTML='';
+      box.appendChild(view);
+      const o=JSON.parse(h.payload);
+      if(kind==='news') renderNews(view,o);
+      else if(kind==='approve') renderApprove(view,o);
+      else if(kind==='yoyaku') renderApprove(view,Object.assign({status:'送信ずみ（お返事まち）'},o));
+      else renderRecord(view,{payload:h.payload,obj:o,nick:h.nick,date:h.date},true);
+      const back=document.createElement('button');
+      back.className='btn o wide'; back.textContent='← 一覧にもどる';
+      back.addEventListener('click',renderHist);
+      box.appendChild(back);
+    });
+    box.appendChild(row);
+  });
+}
+
+/* ============ 起動 ============ */
+(async function init(){
+  await openDB();
+  $('#setNewsPass').value=conf.newsPass||'';
+  $('#setNicks').value=conf.nicks.join('・');
+  $('#setPass').value=conf.pass||'';
+  renderSetupStatus();
+  if(!conf.pub){
+    $$('.tabbar button').forEach(x=>x.classList.toggle('on',x.dataset.tab==='setup'));
+    $$('section.tab').forEach(s=>s.classList.toggle('on', s.id==='tab-setup'));
+  }
+})();
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); });
+}
+</script>
+</body>
+</html>
