@@ -173,6 +173,8 @@ textarea{min-height:110px; resize:vertical;}
       <input type="text" id="setNewsPass" autocomplete="off"></div>
     <div class="step"><div class="no">2</div><div class="tx">「かぎを作る」を押すと、この端末の中に署名用のかぎができます。<b>かぎが端末の外に出ることはありません。</b></div></div>
     <button class="btn s wide" id="btnMakeKey">🔑 かぎを作って登録テキストをコピー</button>
+    <button class="btn o wide" id="btnFixNick" style="display:none;margin-top:8px;">✏️ 名前・合言葉だけ直す（かぎはそのまま）</button>
+    <p class="note" id="fixNickNote" style="display:none;">お子さんの呼び名や合言葉の書き間違いを直すときは、こちらを使ってください。<b>かぎは作り直しません</b>ので、施設への登録し直しは不要です（呼び名を変えたときは、施設にもその名前で直してもらってください）。</p>
     <div class="step" style="margin-top:12px;"><div class="no">3</div><div class="tx">コピーされた登録テキストを、<b>LINEで施設に送って</b>ください。これで準備完了です。</div></div>
     <div id="setupStatus" style="margin-top:8px;"></div>
   </div>
@@ -256,6 +258,10 @@ $$('.tabbar button').forEach(b=>{
 /* ============ はじめに ============ */
 function renderSetupStatus(){
   const st=$('#setupStatus');
+  const hasKey = !!conf.pub;
+  $('#btnFixNick').style.display   = hasKey ? '' : 'none';
+  $('#fixNickNote').style.display  = hasKey ? '' : 'none';
+  $('#btnMakeKey').textContent     = hasKey ? '🔑 かぎを作り直す（登録し直しが必要）' : '🔑 かぎを作って登録テキストをコピー';
   if(conf.pub){
     st.innerHTML='<div class="calc"><span class="ok">✔ 準備できています</span>　ニックネーム：'+conf.nicks.map(esc).join('・')+'</div>'+
       '<button class="btn o sm" id="btnReCopy">登録テキストをもう一度コピー</button>';
@@ -287,9 +293,19 @@ function fallbackCopy(text){
 $('#btnMakeKey').addEventListener('click',async ()=>{
   const nicks=$('#setNicks').value.split(/[・、,\s]+/).map(s=>s.trim()).filter(Boolean);
   const pass=$('#setPass').value.trim();
-  conf.newsPass=$('#setNewsPass').value.trim();
+  const newsPass=$('#setNewsPass').value.trim();
   if(!nicks.length){ toast('ニックネームを入れてください'); return; }
   if(!pass){ toast('合言葉を入れてください'); return; }
+  /* すでに かぎ がある＝作り直しになる。施設側の登録が切れるので必ず確認する */
+  if(conf.pub){
+    if(!confirm('かぎを作り直します。\n\n'
+      +'・いまのかぎは使えなくなります\n'
+      +'・新しい「かぎの登録」テキストを施設に送り、登録し直してもらうまで、署名や予約は届きません\n'
+      +'・受け取った連絡帳の履歴は、そのまま残ります\n\n'
+      +'呼び名や合言葉を直したいだけなら「✏️ 名前・合言葉だけ直す」を使ってください。\n\n'
+      +'それでもかぎを作り直しますか？')) return;
+  }
+  conf.newsPass=newsPass;
   try{
     const kp=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);
     await keyPut('priv',kp.privateKey);
@@ -299,6 +315,26 @@ $('#btnMakeKey').addEventListener('click',async ()=>{
     renderSetupStatus();
     copyKeyText();
   }catch(e){ toast('かぎを作れませんでした'); }
+});
+
+/* 名前・合言葉だけを直す（かぎは作り直さない） */
+$('#btnFixNick').addEventListener('click',()=>{
+  const nicks=$('#setNicks').value.split(/[・、,\s]+/).map(s=>s.trim()).filter(Boolean);
+  const pass=$('#setPass').value.trim();
+  const newsPass=$('#setNewsPass').value.trim();
+  if(!conf.pub){ toast('先に「かぎを作って登録テキストをコピー」をしてください'); return; }
+  if(!nicks.length){ toast('ニックネームを入れてください'); return; }
+  if(!pass){ toast('合言葉を入れてください'); return; }
+  const changed = nicks.join('・')!==conf.nicks.join('・');
+  if(changed && !confirm('お子さんの呼び名を変えます。\n\n'
+    +'旧：'+conf.nicks.join('・')+'\n新：'+nicks.join('・')+'\n\n'
+    +'施設（支援きろく帖）でも同じ名前に直してもらってください。名前が食い違うと、署名や予約が届きません。\n'
+    +'かぎは作り直さないので、登録テキストの送り直しは不要です。\n\n続けますか？')) return;
+  conf.nicks=nicks; conf.pass=pass; conf.newsPass=newsPass;
+  saveConf();
+  renderSetupStatus();
+  renderYoyaku();
+  toast(changed ? '呼び名を直しました。施設にも同じ名前に直してもらってください' : '保存しました');
 });
 
 /* ============ うけとる ============ */
