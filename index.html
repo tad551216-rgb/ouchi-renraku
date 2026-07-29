@@ -178,6 +178,14 @@ textarea{min-height:110px; resize:vertical;}
     <div class="step" style="margin-top:12px;"><div class="no">3</div><div class="tx">コピーされた登録テキストを、<b>LINEで施設に送って</b>ください。これで準備完了です。</div></div>
     <div id="setupStatus" style="margin-top:8px;"></div>
   </div>
+  <h2 class="sec">お試しと、消す</h2>
+  <div class="card">
+    <p class="note" style="margin:0 0 8px;">見本の連絡3件が「うけとった記録」に入ります。どんなふうに届くのか、先に見ておきたいときにお使いください。<b>いまうけとっている記録は消えません。</b></p>
+    <button class="btn o wide" id="btnSample">🧪 見本の連絡を入れて見てみる</button>
+    <p class="note" style="margin:10px 0 8px;">まだ準備をしていない端末では、お子さんの呼び名と合言葉も見本のものが入ります（すでに準備ずみのときは、そのまま残します）。</p>
+    <button class="btn o wide" id="btnClearHist" style="color:#c9472e;border-color:#c9472e;">🗑 うけとった記録をすべて消す</button>
+    <p class="note" style="margin:6px 0 0;">かぎと合言葉は残ります。施設への登録し直しは要りません。</p>
+  </div>
   <p class="note">機種変更をするとかぎは新しい端末に引き継がれません。新しい端末でもう一度「かぎを作る」を行い、登録テキストを施設に送り直してください。<br>このアプリのデータ（記録・かぎ）は、すべてこの端末の中だけに保存されます。</p>
 </section>
 </main>
@@ -521,6 +529,54 @@ function renderHist(){
     box.appendChild(row);
   });
 }
+
+/* ===== お試し用の見本データ =====
+   実在しないお子さんです。呼び名と合言葉は、支援きろく帖の
+   サンプルと同じにしてあります。 */
+function sampleHist(){
+  const d=new Date(); const p=n=>String(n).padStart(2,'0');
+  const iso=x=>x.getFullYear()+'-'+p(x.getMonth()+1)+'-'+p(x.getDate());
+  const d0=iso(d); const y=new Date(d); y.setDate(y.getDate()-1); const d1=iso(y);
+  const F='放課後デイ ひなたぼっこ';
+  const rec1={facility:F,date:d1,nick:'はるくん',kata:'学校日',inTime:'14:30',outTime:'17:30',
+    santei:'3時間',pickGo:true,pickBack:true,activity:'工作（紙コップけん玉）',
+    episode:'糸の長さを自分で調整され、何度も挑戦されていました。うまくできると、お友だちに見せに行かれていました。',
+    staff:'山田'};
+  const rec2={facility:F,date:d0,nick:'はるくん',kata:'休業日',inTime:'09:30',outTime:'16:00',
+    santei:'6時間30分',pickGo:true,pickBack:true,activity:'公園への外出',
+    episode:'ブランコをお友だちと順番に使うことができました。順番を待つ声かけは、一度で通りました。',
+    staff:'山田'};
+  const news={facility:F,at:d1+'T09:00:00',title:'来週の持ち物について',
+    body:'来週の水曜日は公園へ出かけます。動きやすい服装と、帽子・水筒をお持たせください。雨天の場合は室内での活動に変更します。'};
+  return [
+    {date:d0, nick:'はるくん', payload:JSON.stringify(rec2), signedAt:''},
+    {kind:'news', date:d1, nick:'', payload:JSON.stringify(news), signedAt:''},
+    {date:d1, nick:'はるくん', payload:JSON.stringify(rec1), signedAt:d1+'T18:20:00'}
+  ];
+}
+$('#btnSample').addEventListener('click',()=>{
+  const add=sampleHist();
+  /* 同じ日・同じ子のものは置き換える */
+  add.forEach(a=>{ hist=hist.filter(h=>!((h.kind||'record')===(a.kind||'record')&&h.date===a.date&&h.nick===a.nick)); });
+  hist=add.concat(hist);
+  saveHist();
+  /* まだ準備をしていない端末だけ、呼び名と合言葉も見本にする */
+  if(!conf.pass){
+    conf.nicks=['はるくん']; conf.pass='はるくん2026';
+    if(!conf.newsPass) conf.newsPass='ひなたぼっこ2026';
+    saveConf();
+    try{ renderSetupStatus(); }catch(e){}
+  }
+  try{ renderHist(); }catch(e){}
+  toast('見本の連絡を入れました');
+});
+$('#btnClearHist').addEventListener('click',()=>{
+  if(!hist.length){ toast('うけとった記録はありません'); return; }
+  if(!confirm('うけとった記録をすべて消します。\n元にもどせません。よろしいですか？')) return;
+  hist=[]; saveHist();
+  try{ renderHist(); }catch(e){}
+  toast('消しました');
+});
 
 /* ============ 起動 ============ */
 (async function init(){
